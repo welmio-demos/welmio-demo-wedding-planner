@@ -3,14 +3,64 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hdV3UJDQjI/MI0YIN+THGOUtj2P+eP4+5ayNw+pm1Oc=' 'sha256-ZoBzaF6yi8Gg8CZbEFdPuNalIU57u8OjGOAqTWHnYqI='; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hdV3UJDQjI/MI0YIN+THGOUtj2P+eP4+5ayNw+pm1Oc=' 'sha256-2p5ngHZxizfSa6Povykmud5Mw+t2i0/+u+tI4K6ZnPY='; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <meta name="robots" content="noindex" />
 <script>(function () {
   'use strict';
-  var CFG = {"steps":[{"testid":"use-sample"},{"testid":"tour-skip"}]};
+  var CFG = {"steps":[{"k":"click","sel":"[data-testid=use-sample]"},{"k":"click","sel":"[data-testid=tour-skip]"}],"home":"#/dashboard"};
   var PREFIX = 'demo~' + Math.random().toString(36).slice(2, 10) + '~';
   var OLD = 'demo~';
   var MSG = 'Saving, backup, export and print are part of the full product that comes with your Etsy purchase.';
+
+  // 0. Fixed US settings. The preview always runs on New York time, in US English, with the clock set to
+  //    Saturday, January 9, 2027, 9:30 AM, so the sample data reads the same for every visitor.
+  (function () {
+    try {
+      var TZ = 'America/New_York', LOC = 'en-US';
+      var RD = Date, RDTF = Intl.DateTimeFormat, RNF = Intl.NumberFormat;
+      var offset = RD.UTC(2027, 0, 9, 14, 30, 0) - RD.now();
+      var nowMs = function () { return RD.now() + offset; };
+      window.Date = new Proxy(RD, {
+        construct: function (t, a, nt) { return a.length ? Reflect.construct(t, a, nt) : new t(nowMs()); },
+        apply: function (t) { return new t(nowMs()).toString(); },
+        get: function (t, p) { return p === 'now' ? nowMs : Reflect.get(t, p, t); }
+      });
+      var withTz = function (o) { o = o == null ? {} : Object.assign({}, o); if (!o.timeZone) o.timeZone = TZ; return o; };
+      var loc = function (l) { return l == null ? LOC : l; };
+      Intl.DateTimeFormat = new Proxy(RDTF, {
+        construct: function (t, a, nt) { return Reflect.construct(t, [loc(a[0]), withTz(a[1])], nt); },
+        apply: function (t, _, a) { return new t(loc(a[0]), withTz(a[1])); }
+      });
+      Intl.NumberFormat = new Proxy(RNF, {
+        construct: function (t, a, nt) { return Reflect.construct(t, [loc(a[0]), a[1]], nt); },
+        apply: function (t, _, a) { return new t(loc(a[0]), a[1]); }
+      });
+      ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'].forEach(function (k) {
+        var o = RD.prototype[k];
+        RD.prototype[k] = function (l, opt) { return o.call(this, loc(l), withTz(opt)); };
+      });
+      var fmt = new RDTF(LOC, { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', weekday: 'short' });
+      var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var gt = RD.prototype.getTime;
+      var parts = function (d) { var p = {}; fmt.formatToParts(d).forEach(function (x) { p[x.type] = x.value; }); return p; };
+      var field = function (f) { return function () { return isNaN(gt.call(this)) ? NaN : f(parts(this)); }; };
+      RD.prototype.getFullYear = field(function (p) { return +p.year; });
+      RD.prototype.getMonth = field(function (p) { return +p.month - 1; });
+      RD.prototype.getDate = field(function (p) { return +p.day; });
+      RD.prototype.getDay = field(function (p) { return DAYS.indexOf(p.weekday); });
+      RD.prototype.getHours = field(function (p) { return +p.hour % 24; });
+      RD.prototype.getMinutes = field(function (p) { return +p.minute; });
+      RD.prototype.getSeconds = field(function (p) { return +p.second; });
+      RD.prototype.getTimezoneOffset = function () {
+        var t = gt.call(this);
+        if (isNaN(t)) return NaN;
+        var p = parts(this);
+        return Math.round((t - RD.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second)) / 60000);
+      };
+      Object.defineProperty(Navigator.prototype, 'language', { get: function () { return LOC; }, configurable: true });
+      Object.defineProperty(Navigator.prototype, 'languages', { get: function () { return [LOC, 'en']; }, configurable: true });
+    } catch (e) {}
+  })();
 
   // 1. Nothing is kept. The app writes to a database whose name is new on every page load, so
   //    nothing the visitor adds can be found again after a reload, and old ones are deleted.
@@ -88,6 +138,7 @@
     '#demo-bar button{font:700 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0f4c46;color:#fbf2df;border:2px solid #c99a3c;border-radius:999px;padding:7px 14px;cursor:pointer;min-height:32px}' +
     '#demo-bar button:hover{background:#0b3d38}' +
     '#demo-bar button:focus-visible{outline:3px solid #0f4c46;outline-offset:2px}' +
+    '#demo-cover{position:fixed;inset:0;z-index:2147482999;display:flex;align-items:center;justify-content:center;background:#fbf2df;color:#0f4c46;font:700 18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
     '#demo-note{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(92vw,520px);z-index:2147483001;' +
     'background:#0f4c46;color:#fbf2df;border:2px solid #c99a3c;border-radius:14px;padding:12px 16px;font:600 14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}' +
     '@media print{body>*{display:none!important}body::before{content:"' + MSG + '";display:block;padding:24px;font:16px sans-serif}}';
@@ -120,23 +171,57 @@
     seed();
   }
 
-  // Opens the app's own sample data on load, the same way a visitor would.
+  // Fills in the sample data by using the app the way a visitor would, behind a short "Setting up" cover.
   function seed() {
     var steps = CFG.steps.slice();
+    var cover = document.createElement('div');
+    cover.id = 'demo-cover';
+    cover.setAttribute('role', 'status');
+    cover.textContent = 'Setting up the sample\u2026';
+    document.body.appendChild(cover);
     var tries = 0;
+    function finish() {
+      location.hash = CFG.home || location.hash;
+      setTimeout(function () { cover.remove(); window.scrollTo(0, 0); }, 500);
+    }
+    function setVal(el, v) {
+      var proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function btn(text, scope) {
+      var root = scope ? document.querySelector(scope) : document;
+      if (!root) return null;
+      var b = root.querySelectorAll('button,a,summary,[role=button]');
+      for (var i = 0; i < b.length; i++) if (b[i].textContent.trim() === text) return b[i];
+      return null;
+    }
+    function run(st) {
+      if (st.k === 'go') { location.hash = st.v; return 450; }
+      if (st.k === 'wait') return st.ms;
+      if (st.k === 'click') { var c = document.querySelector(st.sel); if (!c) return -1; c.click(); return 200; }
+      if (st.k === 'btn') { var b = btn(st.text, st.in); if (!b) return -1; b.click(); return 200; }
+      var el = document.querySelector(st.sel);
+      if (!el) return -1;
+      if (st.k === 'fill') { setVal(el, st.v); return 60; }
+      if (st.k === 'select') {
+        for (var i = 0; i < el.options.length; i++) if (el.options[i].textContent.trim() === st.v) { setVal(el, el.options[i].value); return 120; }
+        return -1;
+      }
+      return 0;
+    }
     (function next() {
-      if (!steps.length) { setTimeout(function () { window.scrollTo(0, 0); }, 400); return; }
-      if (tries++ > 200) return;
-      var el = find(steps[0]);
-      if (el) { steps.shift(); el.click(); setTimeout(next, 250); } else { setTimeout(next, 150); }
+      if (!steps.length) return finish();
+      if (tries++ > 600) return finish();
+      var d = run(steps[0]);
+      if (d < 0) return setTimeout(next, 80);
+      steps.shift();
+      tries = 0;
+      setTimeout(next, d);
     })();
   }
-  function find(s) {
-    if (s.testid) return document.querySelector('[data-testid="' + s.testid + '"]');
-    var b = document.querySelectorAll('button');
-    for (var i = 0; i < b.length; i++) if (b[i].textContent.trim() === s.text) return b[i];
-    return null;
-  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
 </script>
