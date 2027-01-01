@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qQ2q8QFaQSxoe5dhpPDOxfD5Nfpxerb2mRfDjhxxdhc=' 'sha256-f3z8eziDzjVGeEIdpUcNvE4rCLbfqkwKjUIVjdU2Dyw='; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qQ2q8QFaQSxoe5dhpPDOxfD5Nfpxerb2mRfDjhxxdhc=' 'sha256-po+gcsYyA41vextVYe4ZQ91/oCN5XA2jNONfnpyyg98='; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <meta name="robots" content="noindex" />
 <script>(function () {
   'use strict';
@@ -141,6 +141,8 @@
     '#demo-cover{position:fixed;inset:0;z-index:2147482999;display:flex;align-items:center;justify-content:center;background:#fbf2df;color:#0f4c46;font:700 18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
     '#demo-note{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(92vw,520px);z-index:2147483001;' +
     'background:#0f4c46;color:#fbf2df;border:2px solid #c99a3c;border-radius:14px;padding:12px 16px;font:600 14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}' +
+    '#demo-bar .demo-short{display:none}' +
+    '@media (max-width:639px){#demo-bar{padding:6px 10px;gap:4px 10px;font-size:12px;flex-wrap:nowrap}#demo-bar .demo-text{flex:1 1 auto}#demo-bar .demo-short{display:inline}#demo-bar .demo-long{display:none}#demo-bar .demo-tag{padding:2px 8px;font-size:10px}#demo-bar button{padding:6px 10px;font-size:12px;white-space:nowrap;min-height:32px}}' +
     '@media print{body>*{display:none!important}body::before{content:"' + MSG + '";display:block;padding:24px;font:16px sans-serif}}';
 
   function build() {
@@ -159,8 +161,9 @@
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Demo notice');
     bar.innerHTML = '<span class="demo-tag">Live preview</span>' +
-      '<span class="demo-text">Sample data only. Nothing is stored on a server, and nothing you change is kept when you reload or close this page. ' +
-      'The full offline product, with saving, backup, export and print, comes with the Etsy purchase.</span>' +
+      '<span class="demo-text"><span class="demo-short">Sample data only. Changes reset when you reload.</span>' +
+      '<span class="demo-long">Sample data only. Nothing is stored on a server, and nothing you change is kept when you reload or close this page. ' +
+      'The full offline product, with saving, backup, export and print, comes with the Etsy purchase.</span></span>' +
       '<button type="button" id="demo-reset">Reset sample</button>';
     document.body.insertBefore(bar, document.body.firstChild);
     note = document.createElement('div');
@@ -182,6 +185,7 @@
     var tries = 0;
     function finish() {
       location.hash = CFG.home || location.hash;
+      setTimeout(function () { var u = document.querySelector('[data-testid=undo-bar] button.secondary'); if (u) u.click(); }, 300);
       setTimeout(function () { cover.remove(); window.scrollTo(0, 0); }, 500);
     }
     function setVal(el, v) {
